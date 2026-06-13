@@ -1603,6 +1603,10 @@ class TelegramAdapter(BasePlatformAdapter):
             
             # Register handlers
             self._app.add_handler(TelegramMessageHandler(
+                filters.TEXT & filters.Regex(r'^!rem(?:inder)?\s'),
+                self._handle_bang_reminder
+            ))
+            self._app.add_handler(TelegramMessageHandler(
                 filters.TEXT & ~filters.COMMAND,
                 self._handle_text_message
             ))
@@ -5179,6 +5183,172 @@ class TelegramAdapter(BasePlatformAdapter):
         consuming channel posts without ever building a gateway event.
         """
         return getattr(update, "effective_message", None) or getattr(update, "message", None)
+
+    async def _handle_bang_reminder(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Handle !reminder bang commands — intercepted before the agent sees them.
+
+        Parses natural-language time expressions, schedules a one-shot cron job,
+        reacts to the user's message, and sends a brief confirmation.
+        The original message is NOT forwarded to the agent.
+        """
+        msg = self._effective_update_message(update)
+        if not msg or not msg.text:
+            return
+        if not self._should_process_message(msg):
+            return
+
+        chat_id = str(msg.chat_id)
+        msg_id = str(msg.message_id)
+        text = msg.text.strip()
+
+        import dateparser
+
+        # Strip the !reminder / !rem prefix
+        reminder_text = re.sub(r'^!rem(?:inder)?\s+', '', text, count=1).strip()
+
+        if not reminder_text:
+            await self._bot.send_message(
+                chat_id=chat_id,
+                text="Usage: `!reminder <time> <message>`\nExample: `!reminder 90 minutes take chicken out of oven`",
+                reply_to_message_id=msg.message_id,
+            )
+            return
+
+        # Parse the time
+        parsed = dateparser.parse(
+            reminder_text,
+            settings={'PREFER_DATES_FROM': 'future', 'TIMEZONE': 'Australia/Brisbane',
+                      'RETURN_AS_TIMEZONE_AWARE': True}
+        )
+
+        if not parsed:
+            await self._bot.send_message(
+                chat_id=chat_id,
+                text=f"⚠ Couldn't parse a time from: _{reminder_text[:120]}_\nTry: `!reminder 3 days check xyz` or `!reminder aug 21st go to dentist`",
+                reply_to_message_id=msg.message_id,
+            )
+            return
+
+        # Extract the reminder body: find where the time expression ends
+        body = self._extract_reminder_body(reminder_text, parsed)
+
+        if not body:
+            await self._bot.send_message(
+                chat_id=chat_id,
+                text="⚠ What should I remind you about?\nTry: `!reminder tomorrow call Bob`",
+                reply_to_message_id=msg.message_id,
+            )
+            return
+
+        # Date-only reminders (no explicit time) → default to 6:00 AM AEST (UTC+10)
+        parsed = self._apply_default_reminder_time(parsed, reminder_text)
+
+        # Convert to UTC ISO for the cron scheduler
+        from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+        fire_utc = parsed.astimezone(_tz.utc)
+        fire_iso = fire_utc.strftime('%Y-%m-%dT%H:%M:%S')
+
+        # Build the cron prompt: include creation timestamp so the agent can
+        # compute "(set X ago)" at fire time.
+        aest_tz = _tz(_td(hours=10))
+        created_at = _dt.now(aest_tz).strftime('%Y-%m-%dT%H:%M:%S+10:00')
+        prompt = (
+            f"[SYSTEM] CREATED_AT: {created_at}\n"
+            f"[SYSTEM] REMINDER_BODY: {body}\n\n"
+            f"Output exactly the message below to the user. "
+            f"Compute the human-readable time delta between now and CREATED_AT "
+            f"(e.g., '3 weeks ago', '90 minutes ago', '2 days ago'). "
+            f"Output nothing else — no greetings, no commentary:\n\n"
+            f"⏰ Reminder: {body} (set X ago)"
+        )
+
+        try:
+            import sys as _sys
+            from pathlib import Path as _Path
+            _hermes_root = str(_Path(__file__).resolve().parents[2])
+            if _hermes_root not in _sys.path:
+                _sys.path.insert(0, _hermes_root)
+
+            from cron.jobs import create_job
+
+            create_job(
+                prompt=prompt,
+                schedule=fire_iso,
+                name=f"reminder: {body[:50]}",
+                repeat=1,
+                deliver="origin",
+                origin={
+                    "platform": "telegram",
+                    "chat_id": chat_id,
+                    "thread_id": str(msg.message_thread_id) if getattr(msg, 'message_thread_id', None) else None,
+                },
+            )
+
+            # React ✓
+            if self._reactions_enabled():
+                await self._set_reaction(chat_id, msg_id, "✓")
+
+            # Brief confirmation
+            local_fire = parsed.astimezone(aest_tz).strftime('%b %d, %I:%M %p AEST')
+            await self._bot.send_message(
+                chat_id=chat_id,
+                text=f"✓ Reminder: *{body[:120]}* — {local_fire}",
+                reply_to_message_id=msg.message_id,
+            )
+
+        except Exception as e:
+            logger.error("[%s] Failed to create reminder: %s", self.name, e, exc_info=True)
+            await self._bot.send_message(
+                chat_id=chat_id,
+                text=f"⚠ Failed to set reminder: {e}",
+                reply_to_message_id=msg.message_id,
+            )
+
+    @staticmethod
+    def _extract_reminder_body(text: str, _parsed=None) -> str:
+        """Extract the reminder message body by removing the time expression prefix.
+
+        Uses ``dateparser.search.search_dates`` to find the exact matched date
+        string and its position, then takes everything after it as the body.
+        The ``_parsed`` parameter is no longer used but kept for compatibility.
+        """
+        try:
+            from dateparser.search import search_dates
+        except ImportError:
+            return text
+
+        result = search_dates(
+            text,
+            settings={'PREFER_DATES_FROM': 'future', 'TIMEZONE': 'Australia/Brisbane'}
+        )
+        if result:
+            date_string, _dt = result[0]
+            idx = text.index(date_string) + len(date_string)
+            return text[idx:].strip().lstrip(',').strip()
+
+        return text
+
+    @staticmethod
+    def _apply_default_reminder_time(parsed, original_text: str):
+        """Default date-only reminders to 6:00 AM AEST (UTC+10)."""
+        from datetime import timezone as _tz, timedelta as _td, time as _dt_time
+        from zoneinfo import ZoneInfo
+
+        try:
+            aest = ZoneInfo('Australia/Brisbane')
+        except Exception:
+            aest = _tz(_td(hours=10))
+
+        local = parsed.astimezone(aest)
+        has_explicit_time = (
+            local.hour != 0 or local.minute != 0 or local.second != 0
+        )
+        if not has_explicit_time:
+            has_midnight_kw = any(w in original_text.lower()
+                                  for w in ['midnight', '00:00', '0:00', '12:00 am', '12am', '12 am'])
+            if not has_midnight_kw:
+                return parsed.replace(hour=6, minute=0, second=0, microsecond=0)
+        return parsed
 
     async def _handle_text_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Handle incoming text messages.
