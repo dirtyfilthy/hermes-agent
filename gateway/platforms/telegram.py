@@ -5201,8 +5201,6 @@ class TelegramAdapter(BasePlatformAdapter):
         msg_id = str(msg.message_id)
         text = msg.text.strip()
 
-        import dateparser
-
         # Strip the !reminder / !rem prefix
         reminder_text = re.sub(r'^!rem(?:inder)?\s+', '', text, count=1).strip()
 
@@ -5214,23 +5212,29 @@ class TelegramAdapter(BasePlatformAdapter):
             )
             return
 
-        # Parse the time
-        parsed = dateparser.parse(
+        # Use search_dates to find the time expression within the full text,
+        # then extract the body from everything after it.
+        # search_dates handles text like "90 minutes take chicken out" where
+        # dateparser.parse() would return None due to trailing body text.
+        from dateparser.search import search_dates
+
+        result = search_dates(
             reminder_text,
             settings={'PREFER_DATES_FROM': 'future', 'TIMEZONE': 'Australia/Brisbane',
                       'RETURN_AS_TIMEZONE_AWARE': True}
         )
 
-        if not parsed:
+        if not result:
             await self._bot.send_message(
                 chat_id=chat_id,
-                text=f"⚠ Couldn't parse a time from: _{reminder_text[:120]}_\nTry: `!reminder 3 days check xyz` or `!reminder aug 21st go to dentist`",
+                text=f"⚠ Couldn't parse a time from: _{reminder_text[:120]}_\n"
+                     f"Try: `!reminder 3 days check xyz` or `!reminder aug 21st go to dentist`",
                 reply_to_message_id=msg.message_id,
             )
             return
 
-        # Extract the reminder body: find where the time expression ends
-        body = self._extract_reminder_body(reminder_text, parsed)
+        date_string, parsed = result[0]
+        body = reminder_text[reminder_text.index(date_string) + len(date_string):].strip().lstrip(',').strip()
 
         if not body:
             await self._bot.send_message(
