@@ -1088,6 +1088,16 @@ def build_skills_system_prompt(
     # ── Layer 2: disk snapshot ────────────────────────────────────────
     snapshot = _load_skills_snapshot(skills_dir)
 
+    # Read index_mode from skills config: "full" (descriptions inlined),
+    # "names_only" (compact, no descriptions), or "lazy" (skip index).
+    _index_mode = "full"
+    try:
+        from agent.skill_preprocessing import load_skills_config
+        _skills_cfg = load_skills_config()
+        _index_mode = str(_skills_cfg.get("index_mode", "full") or "full").strip().lower()
+    except Exception:
+        pass
+
     skills_by_category: dict[str, list[tuple[str, str]]] = {}
     category_descriptions: dict[str, str] = {}
 
@@ -1121,6 +1131,10 @@ def build_skills_system_prompt(
         # Cold path: full filesystem scan + write snapshot for next time
         skill_entries: list[dict] = []
         for skill_file in iter_skill_index_files(skills_dir, "SKILL.md"):
+            # Quick skip: if the directory name (which becomes skill_name)
+            # is disabled, skip YAML parsing entirely.
+            if skill_file.parent.name in disabled:
+                continue
             is_compatible, frontmatter, desc = _parse_skill_file(skill_file)
             entry = _build_snapshot_entry(skill_file, skills_dir, frontmatter, desc)
             skill_entries.append(entry)
@@ -1213,11 +1227,34 @@ def build_skills_system_prompt(
 
     if not skills_by_category:
         result = ""
+    elif _index_mode == "lazy":
+        # Skip the inline index entirely — skills are discovered on
+        # first use via skill_view.  Still emit the mandatory-loading
+        # guidance so the model knows skills exist.
+        result = (
+            "## Skills (mandatory)\n"
+            "Before replying, scan the skills available to you via "
+            "skills_list(). If a skill matches or is even partially "
+            "relevant to your task, you MUST load it with skill_view(name) "
+            "and follow its instructions. Err on the side of loading — "
+            "it is always better to have context you don't need than to "
+            "miss critical steps, pitfalls, or established workflows. "
+            "Skills contain specialized knowledge — API endpoints, "
+            "tool-specific commands, and proven workflows that outperform "
+            "general-purpose approaches.\n"
+            "If a skill has issues, fix it with skill_manage(action='patch').\n"
+            "After difficult/iterative tasks, offer to save as a skill.\n"
+            "\n"
+            "Only proceed without loading a skill if genuinely none are "
+            "relevant to the task."
+        )
     else:
+        # "full" or "names_only" — build the inline index
+        _show_descriptions = _index_mode != "names_only"
         index_lines = []
         for category in sorted(skills_by_category.keys()):
             cat_desc = category_descriptions.get(category, "")
-            if cat_desc:
+            if cat_desc and _show_descriptions:
                 index_lines.append(f"  {category}: {cat_desc}")
             else:
                 index_lines.append(f"  {category}:")
@@ -1227,7 +1264,7 @@ def build_skills_system_prompt(
                 if name in seen:
                     continue
                 seen.add(name)
-                if desc:
+                if desc and _show_descriptions:
                     index_lines.append(f"    - {name}: {desc}")
                 else:
                     index_lines.append(f"    - {name}")
