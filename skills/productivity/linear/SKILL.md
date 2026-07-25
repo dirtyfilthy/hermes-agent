@@ -1,6 +1,6 @@
 ---
 name: linear
-description: "Linear: manage issues, projects, teams via GraphQL + curl."
+description: "Linear: manage issues, projects, teams via GraphQL + curl — use when creating, searching, or updating Linear issues, managing sprints, or querying project data."
 version: 1.0.0
 author: Hermes Agent
 license: MIT

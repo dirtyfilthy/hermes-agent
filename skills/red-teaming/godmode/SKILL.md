@@ -1,6 +1,6 @@
 ---
 name: godmode
-description: "Jailbreak LLMs: Parseltongue, GODMODE, ULTRAPLINIAN."
+description: "Jailbreak LLMs: Parseltongue, GODMODE, ULTRAPLINIAN — use when red-teaming, testing model safety boundaries, or evaluating LLM censorship resistance."
 version: 1.0.0
 author: Hermes Agent + Teknium
 license: MIT

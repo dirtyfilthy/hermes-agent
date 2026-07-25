@@ -1,6 +1,6 @@
 ---
 name: github-pr-workflow
-description: "GitHub PR lifecycle: branch, commit, open, CI, merge."
+description: "GitHub PR lifecycle: branch, commit, open, CI, merge — use when creating, updating, or merging pull requests, checking CI status, or resolving PR conflicts."
 version: 1.1.0
 author: Hermes Agent
 license: MIT

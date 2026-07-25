@@ -1,6 +1,6 @@
 ---
 name: powerpoint
-description: "Create, read, edit .pptx decks, slides, notes, templates."
+description: "Create, read, edit .pptx decks, slides, notes, templates — use when any .pptx file is involved: creating presentations, extracting slide content, or editing existing decks."
 license: Proprietary. LICENSE.txt has complete terms
 platforms: [linux, macos, windows]
 ---

@@ -1,6 +1,6 @@
 ---
 name: google-workspace
-description: "Gmail, Calendar, Drive, Docs, Sheets via gws CLI or Python."
+description: "Gmail, Calendar, Drive, Docs, Sheets via gws CLI or Python — use when reading/sending email, accessing Drive files, managing Calendar events, or editing Docs/Sheets."
 version: 1.1.0
 author: Nous Research
 license: MIT

@@ -1,6 +1,6 @@
 ---
 name: github-repo-management
-description: "Clone/create/fork repos; manage remotes, releases."
+description: "Clone, create, fork repos; manage remotes, releases, secrets, and repo settings — use when creating repos, updating remotes, or managing repo-level configuration."
 version: 1.1.0
 author: Hermes Agent
 license: MIT

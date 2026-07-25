@@ -1,6 +1,6 @@
 ---
 name: arxiv
-description: "Search arXiv papers by keyword, author, category, or ID."
+description: "Search arXiv papers by keyword, author, category, or ID, and fetch full-text PDFs — use when researching academic literature, finding papers on a topic, or retrieving preprints."
 version: 1.0.0
 author: Hermes Agent
 license: MIT

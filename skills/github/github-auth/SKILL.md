@@ -1,6 +1,6 @@
 ---
 name: github-auth
-description: "GitHub auth setup: HTTPS tokens, SSH keys, gh CLI login."
+description: "GitHub auth setup: HTTPS tokens, SSH keys, gh CLI login — use when GitHub operations fail with auth errors or setting up a new machine."
 version: 1.1.0
 author: Hermes Agent
 license: MIT

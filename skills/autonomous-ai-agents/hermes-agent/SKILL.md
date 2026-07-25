@@ -1,6 +1,6 @@
 ---
 name: hermes-agent
-description: "Configure, extend, or contribute to Hermes Agent."
+description: "Configure, extend, or contribute to Hermes Agent — use when setting up profiles, adding tools/skills/plugins, debugging agent behavior, modifying config, or working on the hermes-agent codebase."
 version: 2.1.0
 author: Hermes Agent + Teknium
 license: MIT

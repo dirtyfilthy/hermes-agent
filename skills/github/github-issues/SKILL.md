@@ -1,6 +1,6 @@
 ---
 name: github-issues
-description: "Create, triage, label, assign GitHub issues via gh or REST."
+description: "Create, triage, label, assign GitHub issues via gh or REST — use when managing or searching issues, reporting bugs, or tracking work items."
 version: 1.1.0
 author: Hermes Agent
 license: MIT

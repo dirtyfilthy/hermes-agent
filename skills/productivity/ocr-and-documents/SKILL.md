@@ -1,6 +1,6 @@
 ---
 name: ocr-and-documents
-description: "Extract text from PDFs/scans (pymupdf, marker-pdf)."
+description: "Extract text from PDFs, scans, and documents (pymupdf, marker-pdf) — use when reading PDFs, OCR-ing images/scans, extracting document text for analysis, or processing arXiv papers."
 version: 2.3.0
 author: Hermes Agent
 license: MIT

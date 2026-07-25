@@ -1,6 +1,6 @@
 ---
 name: github-code-review
-description: "Review PRs: diffs, inline comments via gh or REST."
+description: "Review PRs: fetch diffs, post inline comments, approve/request changes via gh or REST — use when reviewing code, suggesting changes, or approving PRs."
 version: 1.1.0
 author: Hermes Agent
 license: MIT

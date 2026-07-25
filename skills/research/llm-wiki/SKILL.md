@@ -1,6 +1,6 @@
 ---
 name: llm-wiki
-description: "Karpathy's LLM Wiki: build/query interlinked markdown KB."
+description: "Karpathy's LLM Wiki: build/query interlinked markdown knowledge base — use when building a linked-note research system, querying existing research notes, or synthesizing knowledge across topics."
 version: 2.1.0
 author: Hermes Agent
 license: MIT

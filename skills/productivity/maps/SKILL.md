@@ -1,6 +1,6 @@
 ---
 name: maps
-description: "Geocode, POIs, routes, timezones via OpenStreetMap/OSRM."
+description: "Geocode, POIs, routes, timezones via OpenStreetMap/OSRM — use when looking up addresses, finding nearby places, calculating distances, or getting directions."
 version: 1.2.0
 author: Mibayy
 license: MIT

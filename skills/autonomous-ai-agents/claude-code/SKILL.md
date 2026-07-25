@@ -1,6 +1,6 @@
 ---
 name: claude-code
-description: "Delegate coding to Claude Code CLI (features, PRs)."
+description: "Delegate coding tasks to Claude Code CLI for features, PRs, and complex refactors — use when offloading heavy coding work or when the task benefits from Claude Code's specialized tooling."
 version: 2.2.0
 author: Hermes Agent + Teknium
 license: MIT
